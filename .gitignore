@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+backend/data/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Local
+.env
+*.log
+.DS_Store
+
+# Secrets and credentials: never commit
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+
+# Local databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Tool and editor state
+.claude/
+.vscode/
+.idea/
+.ruff_cache/
+.mypy_cache/
+.vite/
+*.tsbuildinfo
