@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
@@ -25,6 +26,8 @@ from ..schemas import (
 from ..security import burn_password_check, hash_password, limiter, new_token, token_digest, verify_password
 from ..services import accounts, email
 
+log = logging.getLogger("chaincast.auth")
+
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 WINDOW_15M = 15 * 60
@@ -34,11 +37,18 @@ WINDOW_1H = 60 * 60
 def client_ip(request: Request) -> str:
     """The address rate limits are keyed on. X-Forwarded-For is never trusted directly:
     clients can write anything into it."""
+    global _missing_ip_header_logged
     if settings.client_ip_header:
         value = request.headers.get(settings.client_ip_header, "").split(",")[0].strip()
         if value:
             return value
+        if not _missing_ip_header_logged:
+            _missing_ip_header_logged = True
+            log.warning("%s header missing; rate limits fall back to the connection address", settings.client_ip_header)
     return request.client.host if request.client else "unknown"
+
+
+_missing_ip_header_logged = False
 
 
 def enforce_limit(key: str, limit: int, seconds: int, record: bool = True) -> None:

@@ -60,3 +60,15 @@ def test_public_url_falls_back_to_render_address(monkeypatch, env, expected):
     for key, value in env.items():
         monkeypatch.setenv(key, value)
     assert Settings().public_url == expected
+
+
+def test_missing_trusted_header_falls_back_and_warns_once(clients, caplog, monkeypatch):
+    from app.routers import auth
+
+    monkeypatch.setattr(auth, "_missing_ip_header_logged", False)
+    c = clients.anonymous()
+    with setting("client_ip_header", "CF-Connecting-IP"), caplog.at_level("WARNING", logger="chaincast.auth"):
+        assert forgot(c).status_code == 202
+        assert forgot(c).status_code == 202
+    warnings = [r for r in caplog.records if "CF-Connecting-IP header missing" in r.getMessage()]
+    assert len(warnings) == 1
