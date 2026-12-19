@@ -66,7 +66,7 @@ def require(perm: Perm) -> Callable[..., Principal]:
     def dependency(principal: Principal = Depends(get_member), db: Session = Depends(get_db)) -> Principal:
         if not principal.can(perm):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role doesn't allow this action")
-        bind_tenant(db, principal.business.id, principal.business.currency)
+        bind_tenant(db, principal.business.id, principal.business.currency, principal.business.created_at)
         return principal
 
     dependency.__name__ = f"require_{perm.value}"

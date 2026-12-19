@@ -33,6 +33,7 @@ from app.database import bind_tenant, get_db  # noqa: E402
 from app.main import CSRF_HEADER, CSRF_VALUE, create_app  # noqa: E402
 from app.models import Business, Membership, Role, User  # noqa: E402
 from app.security import hash_password, limiter  # noqa: E402
+from app.services import cache  # noqa: E402
 from app.seed import seed  # noqa: E402
 from app.services import accounts, email  # noqa: E402
 
@@ -95,6 +96,7 @@ def _session_factory(path: Path):
 def _fresh_limits():
     limiter.clear()
     email.OUTBOX.clear()
+    cache.clear()  # each test gets a fresh database copy
     yield
 
 

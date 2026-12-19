@@ -74,9 +74,12 @@ class TenantError(RuntimeError):
     """Raised when tenant data is touched without a bound business."""
 
 
-def bind_tenant(session: Session, business_id: int, currency: str = "USD") -> None:
+def bind_tenant(session: Session, business_id: int, currency: str = "USD", instance: object = None) -> None:
+    """Scope the session to one business. ``instance`` identifies this particular
+    business beyond its id (its creation time), for caches."""
     session.info[TENANT_KEY] = int(business_id)
     session.info["currency"] = currency
+    session.info["business_instance"] = instance
     session.info.pop(SYSTEM_KEY, None)
 
 
@@ -155,3 +158,66 @@ def _stamp_tenant(session: Session, _ctx, _instances) -> None:
             obj.business_id = business_id
         elif obj.business_id != business_id:
             raise TenantError("Attempt to write another business's data")
+
+
+# --- cache invalidation ----------------------------------------------------------
+# services/cache.py keeps per-business results; every write to a business's rows
+# moves that business's data version on, at flush and again at commit.
+
+TOUCHED_KEY = "_touched_businesses"
+
+
+def _statement_tables(statement) -> set[str]:
+    return {
+        t.name
+        for t in sql_util.find_tables(statement, include_aliases=True, include_joins=True,
+                                      include_selects=True, include_crud=True)
+        if hasattr(t, "name")
+    }
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _invalidate_on_bulk_write(state) -> None:
+    if not (state.is_update or state.is_delete):
+        return
+    from .services import cache
+
+    business_id = state.session.info.get(TENANT_KEY)
+    tables = _statement_tables(state.statement)
+    tenant_tables = {m.local_table.name for m in _scoped_mappers()}
+    if "businesses" in tables:
+        cache.clear()
+    elif business_id is not None:
+        cache.bump(business_id)
+        state.session.info.setdefault(TOUCHED_KEY, set()).add(business_id)
+    elif tables & tenant_tables:
+        cache.clear()  # a cross-business change from a system session
+
+
+@event.listens_for(Session, "after_flush")
+def _invalidate_on_flush(session: Session, _ctx) -> None:
+    from .models import Business
+    from .services import cache
+
+    scoped = _tenant_classes()
+    touched = session.info.setdefault(TOUCHED_KEY, set())
+    for obj in list(session.new) + list(session.dirty) + list(session.deleted):
+        if isinstance(obj, scoped) and obj.business_id is not None:
+            touched.add(obj.business_id)
+        elif isinstance(obj, Business) and obj in session.deleted:
+            cache.clear()
+    for business_id in touched:
+        cache.bump(business_id)
+
+
+@event.listens_for(Session, "after_commit")
+def _invalidate_on_commit(session: Session) -> None:
+    from .services import cache
+
+    for business_id in session.info.pop(TOUCHED_KEY, set()):
+        cache.bump(business_id)
+
+
+@event.listens_for(Session, "after_rollback")
+def _forget_touched(session: Session) -> None:
+    session.info.pop(TOUCHED_KEY, None)

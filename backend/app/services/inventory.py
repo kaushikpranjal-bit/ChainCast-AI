@@ -20,7 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..models import POStatus, PurchaseOrder
-from . import data, forecasting
+from . import cache, data, forecasting
 
 Z_95 = 1.645
 HISTORY_DAYS = 365
@@ -78,6 +78,10 @@ def classify(
 
 def compute_metrics(db: Session, as_of: date | None = None) -> dict[int, InventoryMetrics]:
     """Metrics for every product, keyed by product id."""
+    return cache.cached(db, "metrics", history_window(as_of), lambda: _compute_metrics(db, as_of))
+
+
+def _compute_metrics(db: Session, as_of: date | None) -> dict[int, InventoryMetrics]:
     products = data.products_frame(db)
     if products.empty:
         return {}

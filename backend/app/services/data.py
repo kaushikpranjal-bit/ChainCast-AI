@@ -8,6 +8,8 @@ import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import cache
+
 from ..models import Product, Sale, Supplier
 
 
@@ -24,6 +26,10 @@ def money(db: Session, value: float) -> str:
 
 def sales_frame(db: Session, start: date | None = None, end: date | None = None) -> pd.DataFrame:
     """Sales rows with revenue, joined to product category and cost."""
+    return cache.cached(db, "sales_frame", (start, end), lambda: _load_sales(db, start, end))
+
+
+def _load_sales(db: Session, start: date | None, end: date | None) -> pd.DataFrame:
     stmt = select(
         Sale.product_id,
         Sale.sale_date,
