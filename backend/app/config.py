@@ -40,10 +40,17 @@ class Settings:
             "CHAINCAST_CORS_ORIGINS", ["http://localhost:5173", "http://127.0.0.1:5173"]
         )
     )
-    # Public base URL of the web app, used in links inside emails.
+    # Public base URL of the web app, used in links inside emails. On Render the
+    # platform provides RENDER_EXTERNAL_URL, so it needs no manual setting there.
     public_url: str = field(
-        default_factory=lambda: os.getenv("CHAINCAST_PUBLIC_URL", "http://localhost:5173").rstrip("/")
+        default_factory=lambda: (
+            os.getenv("CHAINCAST_PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:5173"
+        ).rstrip("/")
     )
+    # Header carrying the real client IP, set by a trusted edge proxy that overwrites
+    # any value the client sends (e.g. CF-Connecting-IP behind Cloudflare/Render).
+    # Unset: use the connection's address. Used only for rate limiting.
+    client_ip_header: str = field(default_factory=lambda: os.getenv("CHAINCAST_CLIENT_IP_HEADER", "").strip())
     # --- accounts -------------------------------------------------------------
     signup_enabled: bool = field(default_factory=lambda: _bool("CHAINCAST_SIGNUP_ENABLED", True))
     session_days: int = field(default_factory=lambda: int(os.getenv("CHAINCAST_SESSION_DAYS", "14")))

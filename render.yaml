@@ -1,9 +1,13 @@
 # Render Blueprint: one free Docker web service (API + built frontend).
 #
 # IMPORTANT: on the free plan the disk is ephemeral. The SQLite database, and so
-# every customer account, is lost whenever the service restarts or redeploys.
-# That is fine for a public demo, not for real customers: attach a persistent
-# disk (paid) and point CHAINCAST_DATABASE_URL at it before onboarding anyone.
+# every account, is lost whenever the service restarts, redeploys or wakes from
+# idle. Fine for a public demo, not for real customers: attach a persistent disk
+# (paid) and point CHAINCAST_DATABASE_URL at it before onboarding anyone.
+#
+# Links in emails use RENDER_EXTERNAL_URL, which Render sets automatically; set
+# CHAINCAST_PUBLIC_URL only for a custom domain. For reset and invitation emails,
+# add SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM in the dashboard.
 services:
   - type: web
     name: chaincast-ai
@@ -15,20 +19,11 @@ services:
     envVars:
       - key: CHAINCAST_ENV
         value: production
-      - key: CHAINCAST_PUBLIC_URL
-        sync: false # e.g. https://chaincast-ai.onrender.com, used in email links
+      # Render runs behind Cloudflare, which overwrites this header with the real
+      # visitor address; X-Forwarded-For can be forged and is not trusted.
+      - key: CHAINCAST_CLIENT_IP_HEADER
+        value: CF-Connecting-IP
       - key: CHAINCAST_DEMO_ENABLED
         value: "true"
       - key: OLLAMA_ENABLED
         value: "false"
-      # Optional email for password resets and invitations (any SMTP server):
-      - key: SMTP_HOST
-        sync: false
-      - key: SMTP_PORT
-        sync: false
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASSWORD
-        sync: false
-      - key: SMTP_FROM
-        sync: false

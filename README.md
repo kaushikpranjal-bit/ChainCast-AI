@@ -114,7 +114,8 @@ The sidebar shows whether the model is reachable. Ollama's status is checked eve
 |---|---|---|
 | `CHAINCAST_DATABASE_URL` | `sqlite:///backend/data/chaincast.db` | SQLAlchemy database URL |
 | `CHAINCAST_ENV` | `development` | `production` turns on secure cookies and hides email bodies from logs |
-| `CHAINCAST_PUBLIC_URL` | `http://localhost:5173` | Base URL used in reset and invitation links |
+| `CHAINCAST_PUBLIC_URL` | `RENDER_EXTERNAL_URL`, else `http://localhost:5173` | Base URL used in reset and invitation links |
+| `CHAINCAST_CLIENT_IP_HEADER` | unset | Header holding the real visitor IP, set by a trusted proxy (`CF-Connecting-IP` on Render); used for rate limits. `X-Forwarded-For` is never trusted |
 | `CHAINCAST_SIGNUP_ENABLED` | `true` | Allow new accounts to sign up |
 | `CHAINCAST_SESSION_DAYS` | `14` | How long a sign-in lasts |
 | `CHAINCAST_DEMO_ENABLED` / `CHAINCAST_DEMO_HOURS` / `CHAINCAST_DEMO_MAX` | `true` / `24` / `50` | Sample workspaces: on/off, lifetime, how many at once |
@@ -141,7 +142,7 @@ npm run typecheck
 
 | Suite | Result |
 |---|---|
-| Backend (pytest) | 249 passed, 96% line coverage |
+| Backend (pytest) | 255 passed, 96% line coverage |
 | Frontend (Vitest) | 30 passed |
 | End-to-end (Playwright, 23 workflows on desktop and mobile) | 23 / 23 passed, no 5xx responses |
 | `pip-audit`, `npm audit --omit=dev` | no known vulnerabilities |
@@ -158,7 +159,7 @@ The repository includes a `Dockerfile` (it builds the frontend, then runs the AP
 2. In Render, choose **New → Blueprint** and select the repository.
 3. Render builds the image and checks `/api/health`.
 
-Set `CHAINCAST_PUBLIC_URL` to the service's address, and the `SMTP_*` variables if you want reset and invitation emails.
+Links in emails use the address Render assigns (`RENDER_EXTERNAL_URL`); set `CHAINCAST_PUBLIC_URL` only for a custom domain. Add the `SMTP_*` variables in the Render dashboard if you want reset and invitation emails.
 
 **The free plan's disk is ephemeral: the database, including every account, is lost on each restart or redeploy.** That is acceptable for a public demo, not for real customers. Before onboarding businesses, attach a persistent disk (a paid Render feature) and point `CHAINCAST_DATABASE_URL` at it, and back that file up.
 

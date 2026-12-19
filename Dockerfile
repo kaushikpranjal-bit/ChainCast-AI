@@ -34,4 +34,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=40s \
     CMD python -c "import os,urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"PORT\"]}/api/health', timeout=4)"
 
 # Migrations run on start; expired demo workspaces are removed then and whenever a new demo starts.
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]
+# Forwarded headers are not trusted (clients can forge them); behind a proxy that
+# sets a trustworthy client-IP header, name it in CHAINCAST_CLIENT_IP_HEADER.
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --no-proxy-headers"]

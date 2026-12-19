@@ -32,6 +32,12 @@ WINDOW_1H = 60 * 60
 
 
 def client_ip(request: Request) -> str:
+    """The address rate limits are keyed on. X-Forwarded-For is never trusted directly:
+    clients can write anything into it."""
+    if settings.client_ip_header:
+        value = request.headers.get(settings.client_ip_header, "").split(",")[0].strip()
+        if value:
+            return value
     return request.client.host if request.client else "unknown"
 
 

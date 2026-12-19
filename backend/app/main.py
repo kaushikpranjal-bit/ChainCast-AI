@@ -92,6 +92,9 @@ def create_app() -> FastAPI:
             if key == "Content-Security-Policy" and request.url.path.startswith("/api/docs"):
                 continue
             response.headers.setdefault(key, value)
+        if settings.is_production:
+            # Production is served over HTTPS only; tell browsers never to use plain HTTP.
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
 
     @app.exception_handler(IntegrityError)
