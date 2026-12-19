@@ -14,6 +14,7 @@ or the API returns an unexpected 5xx.
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 import tempfile
@@ -25,6 +26,9 @@ from playwright.sync_api import Page, expect, sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+# Per-step timeout. 8 s suits a local server; a free-tier host needs more (E2E_TIMEOUT_MS=20000).
+TIMEOUT = int(os.environ.get("E2E_TIMEOUT_MS", "8000"))
+expect.set_options(timeout=max(5000, TIMEOUT // 2))
 RUN = str(int(time.time()))
 OWNER_EMAIL = f"owner.{RUN}@shop.example"
 STAFF_EMAIL = f"staff.{RUN}@shop.example"
@@ -63,7 +67,7 @@ def go(page: Page, path: str):
 
 
 def toast(page: Page, text: str):
-    expect(page.locator(".toast").filter(has_text=text).first).to_be_visible(timeout=5000)
+    expect(page.locator(".toast").filter(has_text=text).first).to_be_visible(timeout=max(5000, TIMEOUT // 2))
 
 
 def nav_badge(page: Page) -> int:
@@ -444,7 +448,7 @@ def accounts(browser):
     staff_ctx = browser.new_context(viewport={"width": 1366, "height": 900})
     owner, staff = owner_ctx.new_page(), staff_ctx.new_page()
     for pg in (owner, staff):
-        pg.set_default_timeout(8000)
+        pg.set_default_timeout(TIMEOUT)
         attach(pg)
     state: dict[str, str] = {}
 
@@ -619,7 +623,7 @@ def mobile(browser):
 
     ctx = browser.new_context(viewport={"width": 390, "height": 844})
     p = ctx.new_page()
-    p.set_default_timeout(8000)
+    p.set_default_timeout(TIMEOUT)
     attach(p)
     run(p)
     if SHOTS:
@@ -648,7 +652,7 @@ def main() -> int:
         browser = p.chromium.launch()
         ctx = browser.new_context(viewport={"width": 1366, "height": 900}, accept_downloads=True)
         page = ctx.new_page()
-        page.set_default_timeout(8000)
+        page.set_default_timeout(TIMEOUT)
         attach(page)
         for fn in (start_demo, dashboard, inventory_filters, add_product, product_drawer, delete_product, reorder_flow, po_cancel,
                    suppliers, sales, forecast, simulator, reports, assistant, keyboard, not_found):

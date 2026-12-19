@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from datetime import date
 
+import pytest
 from sqlalchemy import update
 
-from app.database import bind_tenant
+from app.database import TENANT_KEY, bind_tenant
 from app.models import Product
 from app.services import cache, inventory
 
@@ -78,3 +81,68 @@ def test_warm_cache_never_crosses_businesses(clients):
     assert other.get("/api/products").json()["total"] == 0
     assert other.get("/api/recommendations").json()["items"] == []
     assert other.get("/api/dashboard").json()["kpis"]["revenue"] == 0
+
+
+class _StubSession:
+    def __init__(self, business_id: int):
+        self.info = {TENANT_KEY: business_id, cache.INSTANCE_KEY: "t0"}
+
+
+def test_concurrent_misses_compute_once():
+    """A page fires several requests after each change; they must share one computation."""
+    calls = []
+    gate = threading.Event()
+
+    def compute():
+        calls.append(1)
+        gate.wait(2)
+        return {"rows": [1, 2, 3]}
+
+    results = []
+    threads = [
+        threading.Thread(target=lambda: results.append(cache.cached(_StubSession(901), "metrics", (), compute)))
+        for _ in range(4)
+    ]
+    for t in threads:
+        t.start()
+    time.sleep(0.2)
+    gate.set()
+    for t in threads:
+        t.join(5)
+    assert len(calls) == 1
+    assert results == [{"rows": [1, 2, 3]}] * 4
+    assert len({id(r) for r in results}) == 4  # each caller still gets its own copy
+    assert cache._flights == {}
+
+
+def test_concurrent_misses_never_share_across_businesses():
+    seen = []
+
+    def compute_for(business_id):
+        def compute():
+            time.sleep(0.1)
+            seen.append(business_id)
+            return business_id
+        return compute
+
+    out = {}
+    threads = [
+        threading.Thread(target=lambda b=b: out.__setitem__(b, cache.cached(_StubSession(b), "metrics", (), compute_for(b))))
+        for b in (911, 912)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(5)
+    assert out == {911: 911, 912: 912}
+    assert sorted(seen) == [911, 912]
+
+
+def test_failed_computation_does_not_block_the_next_request():
+    def boom():
+        raise RuntimeError("database went away")
+
+    with pytest.raises(RuntimeError):
+        cache.cached(_StubSession(921), "metrics", (), boom)
+    assert cache.cached(_StubSession(921), "metrics", (), lambda: 7) == 7
+    assert cache._flights == {}
